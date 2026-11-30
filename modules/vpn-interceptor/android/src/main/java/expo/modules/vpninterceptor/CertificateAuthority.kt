@@ -6,9 +6,12 @@ import org.bouncycastle.asn1.x500.X500Name
 import org.bouncycastle.asn1.x509.BasicConstraints
 import org.bouncycastle.asn1.x509.Extension
 import org.bouncycastle.asn1.x509.GeneralName
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage
 import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x509.KeyPurposeId
 import org.bouncycastle.asn1.x509.KeyUsage
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.jce.provider.BouncyCastleProvider
@@ -183,7 +186,9 @@ class CertificateAuthority(context: Context) {
     val subject = X500Name("CN=$host,O=NetPulse Inspector")
 
     val builder = JcaX509v3CertificateBuilder(
-      X500Name(caCert.subjectX500Principal.name),
+      // Use the CA's exact subject DN so the leaf's issuer byte-matches it;
+      // re-parsing subjectX500Principal.name can reorder RDNs and break chains.
+      JcaX509CertificateHolder(caCert).subject,
       BigInteger.valueOf(now).add(BigInteger.valueOf(host.hashCode().toLong() and 0xffffL)),
       notBefore,
       notAfter,
@@ -195,6 +200,16 @@ class CertificateAuthority(context: Context) {
     val sanType = if (isIpAddress(host)) GeneralName.iPAddress else GeneralName.dNSName
     val san = GeneralNames(GeneralName(sanType, host))
     builder.addExtension(Extension.subjectAlternativeName, false, san)
+    builder.addExtension(
+      Extension.keyUsage,
+      true,
+      KeyUsage(KeyUsage.digitalSignature or KeyUsage.keyEncipherment)
+    )
+    builder.addExtension(
+      Extension.extendedKeyUsage,
+      false,
+      ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth)
+    )
 
     val signer = JcaContentSignerBuilder(SIG_ALG)
       .setProvider(BouncyCastleProvider.PROVIDER_NAME)

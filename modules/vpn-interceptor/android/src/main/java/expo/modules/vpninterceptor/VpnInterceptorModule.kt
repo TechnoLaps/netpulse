@@ -124,10 +124,16 @@ class VpnInterceptorModule : Module() {
     // -- App enumeration -----------------------------------------------------
     AsyncFunction("listInstalledApps") { includeSystem: Boolean ->
       val pm = context.packageManager
+      val self = context.packageName
       val apps = pm.getInstalledApplications(PackageManager.GET_META_DATA)
       apps
         .filter { info ->
-          includeSystem || (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0
+          if (info.packageName == self) return@filter false
+          // Only apps that can use the network are worth targeting.
+          val online = pm.checkPermission(
+            android.Manifest.permission.INTERNET, info.packageName
+          ) == PackageManager.PERMISSION_GRANTED
+          online && (includeSystem || (info.flags and ApplicationInfo.FLAG_SYSTEM) == 0)
         }
         .map { info ->
           mapOf(

@@ -83,9 +83,11 @@ export default function LiveFeedScreen() {
           {capturing && <View style={styles.livePulse} />}
         </Pressable>
 
-        <Pressable onPress={emitMockNow} style={styles.iconBtn}>
-          <Zap size={18} color={colors.put} />
-        </Pressable>
+        {mockMode && (
+          <Pressable onPress={emitMockNow} style={styles.iconBtn}>
+            <Zap size={18} color={colors.put} />
+          </Pressable>
+        )}
         <Pressable onPress={clear} style={styles.iconBtn}>
           <Trash2 size={18} color={colors.textMuted} />
         </Pressable>
@@ -199,7 +201,7 @@ export default function LiveFeedScreen() {
             onPress={() => router.push(`/request/${item.id}`)}
           />
         )}
-        ListEmptyComponent={<EmptyState capturing={capturing} />}
+        ListEmptyComponent={<EmptyState capturing={capturing} mockMode={mockMode} />}
       />
     </View>
   );
@@ -263,14 +265,21 @@ const TrafficRow: React.FC<{ entry: TrafficEntry; onPress: () => void }> = ({
   );
 };
 
-const EmptyState: React.FC<{ capturing: boolean }> = ({ capturing }) => (
+const EmptyState: React.FC<{ capturing: boolean; mockMode: boolean }> = ({
+  capturing,
+  mockMode,
+}) => (
   <View style={styles.empty}>
     <Zap size={34} color={colors.border} />
     <Text style={styles.emptyTitle}>No traffic captured yet</Text>
     <Text style={styles.emptyBody}>
       {capturing
-        ? 'Listening… generated calls will appear here.'
-        : 'Press Start Capture, or the lightning bolt to inject one request.'}
+        ? mockMode
+          ? 'Listening… generated calls will appear here.'
+          : 'Capturing — use a target app and its requests will appear here.'
+        : mockMode
+          ? 'Press Start Capture, or the lightning bolt to inject one request.'
+          : 'Pick a target app on the Targets tab, then press Start Capture.'}
     </Text>
   </View>
 );
