@@ -69,6 +69,10 @@ jobs:
             adb logcat -c
             adb shell getprop ro.product.cpu.abilist
             adb install -r "$APK" || adb install -r --abi arm64-v8a "$APK"
+            echo "--- device package inventory ---"
+            echo "third-party apps: $(adb shell pm list packages -3 | wc -l)"
+            echo "all apps: $(adb shell pm list packages | wc -l)"
+            adb shell pm list packages -3 || true
             adb shell monkey -p com.netpulse.inspector -c android.intent.category.LAUNCHER 1
             sleep 25
             adb shell pidof com.netpulse.inspector > pid.txt || true

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Pressable,
   StyleSheet,
@@ -8,20 +9,55 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Check, Package, Search } from 'lucide-react-native';
+import { Check, Package, RefreshCw, Search } from 'lucide-react-native';
 import { colors, radius, spacing } from '../../theme/colors';
 import { useTrafficStore } from '../../store/useTrafficStore';
+import VpnInterceptor from '../../modules/vpn-interceptor';
 import type { InstalledApp } from '../../utils/types';
 
 export default function AppSelectorScreen() {
   const insets = useSafeAreaInsets();
   const apps = useTrafficStore((s) => s.apps);
   const selected = useTrafficStore((s) => s.selectedPackages);
+  const setApps = useTrafficStore((s) => s.setApps);
   const toggleApp = useTrafficStore((s) => s.toggleApp);
   const selectAll = useTrafficStore((s) => s.selectAllApps);
   const clearSel = useTrafficStore((s) => s.clearAppSelection);
 
+  const nativeAvailable = VpnInterceptor.isAvailable;
   const [query, setQuery] = useState('');
+  const [includeSystem, setIncludeSystem] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+
+  const load = useCallback(
+    async (withSystem: boolean) => {
+      if (!nativeAvailable) return; // simulation mode keeps the mock list
+      setLoading(true);
+      try {
+        const installed = await VpnInterceptor.listInstalledApps(withSystem);
+        setApps(
+          installed.map((a) => ({
+            packageName: a.packageName,
+            label: a.label,
+            icon: a.iconBase64 ? `data:image/png;base64,${a.iconBase64}` : undefined,
+            system: a.system,
+          }))
+        );
+      } catch {
+        setApps([]);
+      } finally {
+        setLoading(false);
+        setLoaded(true);
+      }
+    },
+    [nativeAvailable, setApps]
+  );
+
+  useEffect(() => {
+    load(includeSystem);
+    // Reload whenever the system-apps toggle changes.
+  }, [load, includeSystem]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -53,6 +89,26 @@ export default function AppSelectorScreen() {
         />
       </View>
 
+      {nativeAvailable && (
+        <View style={styles.toolRow}>
+          <Pressable
+            onPress={() => setIncludeSystem((v) => !v)}
+            style={styles.toggle}
+            hitSlop={8}
+          >
+            <View style={[styles.toggleBox, includeSystem && styles.toggleBoxOn]}>
+              {includeSystem && <Check size={12} color={colors.bg} strokeWidth={3} />}
+            </View>
+            <Text style={styles.toggleLabel}>Show system apps</Text>
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          <Pressable onPress={() => load(includeSystem)} style={styles.refresh} hitSlop={8}>
+            <RefreshCw size={13} color={colors.indigo} />
+            <Text style={styles.action}>Refresh</Text>
+          </Pressable>
+        </View>
+      )}
+
       <View style={styles.actionsRow}>
         <Text style={styles.count}>
           {selected.length} of {apps.length} selected
@@ -73,6 +129,7 @@ export default function AppSelectorScreen() {
         contentContainerStyle={{
           paddingHorizontal: spacing.lg,
           paddingBottom: insets.bottom + spacing.xl,
+          flexGrow: 1,
         }}
         renderItem={({ item }) => (
           <AppRow
@@ -81,6 +138,29 @@ export default function AppSelectorScreen() {
             onToggle={() => toggleApp(item.packageName)}
           />
         )}
+        ListEmptyComponent={
+          <View style={styles.empty}>
+            {loading ? (
+              <>
+                <ActivityIndicator color={colors.emerald} />
+                <Text style={styles.emptyText}>Loading installed apps…</Text>
+              </>
+            ) : (
+              <>
+                <Package size={30} color={colors.border} />
+                <Text style={styles.emptyText}>
+                  {!nativeAvailable
+                    ? 'Simulation mode — the sample apps appear here on a device build.'
+                    : query
+                      ? 'No apps match your search.'
+                      : loaded && !includeSystem
+                        ? 'No third-party apps found. Turn on “Show system apps” to include built-in apps.'
+                        : 'No apps found.'}
+                </Text>
+              </>
+            )}
+          </View>
+        }
       />
     </View>
   );
@@ -135,6 +215,25 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   searchInput: { flex: 1, color: colors.text, paddingVertical: 10, fontSize: 14 },
+  toolRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  toggleBox: {
+    width: 18,
+    height: 18,
+    borderRadius: radius.sm,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleBoxOn: { backgroundColor: colors.emerald, borderColor: colors.emerald },
+  toggleLabel: { color: colors.textMuted, fontSize: 12.5 },
+  refresh: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -184,4 +283,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkboxOn: { backgroundColor: colors.emerald, borderColor: colors.emerald },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.xl,
+    paddingTop: 60,
+  },
+  emptyText: {
+    color: colors.textFaint,
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
 });

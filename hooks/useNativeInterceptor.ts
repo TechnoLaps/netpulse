@@ -17,7 +17,6 @@ import { useTrafficStore } from '../store/useTrafficStore';
 
 export const useNativeInterceptor = (): { nativeAvailable: boolean } => {
   const ingest = useTrafficStore((s) => s.ingest);
-  const setApps = useTrafficStore((s) => s.setApps);
   const setMock = (mock: boolean) => useTrafficStore.setState({ mockMode: mock });
 
   useEffect(() => {
@@ -27,26 +26,9 @@ export const useNativeInterceptor = (): { nativeAvailable: boolean } => {
     }
     setMock(false);
 
-    // Replace the mock app list with the device's real installed apps so the
-    // Targets tab lets the user pick actual packages. Preselect nothing until
-    // the list loads (mock packages would otherwise be targeted).
+    // Drop the simulation apps/selection on a device build; the Targets tab
+    // loads the real installed apps itself.
     useTrafficStore.setState({ apps: [], selectedPackages: [] });
-    VpnInterceptor.listInstalledApps(false)
-      .then((installed) => {
-        if (installed.length) {
-          setApps(
-            installed.map((a) => ({
-              packageName: a.packageName,
-              label: a.label,
-              icon: a.iconBase64 ? `data:image/png;base64,${a.iconBase64}` : undefined,
-              system: a.system,
-            }))
-          );
-        }
-      })
-      .catch(() => {
-        /* keep the empty list; user can still not select anything */
-      });
 
     const txSub = VpnInterceptor.addListener(
       'onTransaction',
