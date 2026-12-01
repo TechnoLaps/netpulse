@@ -39,6 +39,7 @@ class NetPulseVpnService : VpnService() {
     const val ACTION_STOP = "expo.modules.vpninterceptor.STOP"
     const val EXTRA_ALLOWED_PACKAGES = "allowedPackages"
     const val EXTRA_ALLOWED_LABELS = "allowedLabels"
+    const val EXTRA_MODE = "mode"
 
     private const val NOTIF_CHANNEL = "netpulse_vpn"
     private const val NOTIF_ID = 0x4E50
@@ -68,6 +69,7 @@ class NetPulseVpnService : VpnService() {
   private var tunnelActive = false
   private var allowedPackages: List<String> = emptyList()
   private var allowedLabels: List<String> = emptyList()
+  private var requestedMode: String = "proxy"
 
   private val tunnelController: TunnelController by lazy { HevTunnelController(applicationContext) }
 
@@ -80,6 +82,7 @@ class NetPulseVpnService : VpnService() {
       ACTION_START -> {
         allowedPackages = intent.getStringArrayListExtra(EXTRA_ALLOWED_PACKAGES) ?: arrayListOf()
         allowedLabels = intent.getStringArrayListExtra(EXTRA_ALLOWED_LABELS) ?: arrayListOf()
+        requestedMode = intent.getStringExtra(EXTRA_MODE) ?: "proxy"
         startForegroundNotice()
         startCapture()
       }
@@ -105,7 +108,9 @@ class NetPulseVpnService : VpnService() {
       proxy = server
 
       val atLeastQ = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-      val tunnelMode = atLeastQ && tunnelController.isEngineAvailable
+      // Tunnel mode only when the user explicitly opted in AND the engine loads.
+      // Default is the reliable pure-Java proxy path.
+      val tunnelMode = requestedMode == "tunnel" && atLeastQ && tunnelController.isEngineAvailable
 
       val builder = Builder().setSession("NetPulse Inspector")
       var socksPort = 0
@@ -169,11 +174,11 @@ class NetPulseVpnService : VpnService() {
           "proxyPort" to proxyPort,
         )
       )
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
       Log.e(TAG, "startCapture failed", e)
       emit(
         VpnInterceptorModule.EVENT_STATUS,
-        mapOf("state" to "error", "message" to (e.message ?: "unknown error"))
+        mapOf("state" to "error", "message" to (e.message ?: e.javaClass.simpleName))
       )
       stopCapture()
     }

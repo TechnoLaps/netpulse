@@ -25,10 +25,16 @@ declare class VpnInterceptorModuleDef extends NativeModule<VpnInterceptorEvents>
 
   /**
    * Start the capture session. Only `allowedPackages` are routed through the
-   * VPN and pointed at the local MITM proxy; `allowedLabels` (parallel array)
-   * are used to attribute captured traffic to a readable app name.
+   * VPN; `allowedLabels` (parallel array) attribute traffic to a readable name.
+   * `mode` picks the strategy: 'proxy' (pure-Java system HTTP proxy, reliable)
+   * or 'tunnel' (experimental tun2socks engine). 'tunnel' silently falls back to
+   * 'proxy' when the engine is unavailable.
    */
-  start(allowedPackages: string[], allowedLabels: string[]): Promise<void>;
+  start(
+    allowedPackages: string[],
+    allowedLabels: string[],
+    mode: 'proxy' | 'tunnel'
+  ): Promise<void>;
 
   /** Tear down the VpnService + local proxy. */
   stop(): Promise<void>;

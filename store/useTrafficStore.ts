@@ -36,6 +36,8 @@ interface TrafficState {
   mockMode: boolean;
   /** Set by the native bridge once a real capture is running. */
   captureMode: 'tunnel' | 'proxy' | null;
+  /** User preference: try the experimental tun2socks engine (off = proxy). */
+  transparentMode: boolean;
 
   // Filters
   filters: TrafficFilters;
@@ -64,6 +66,8 @@ interface TrafficState {
   setAppFilter: (pkg: string | 'ALL') => void;
   toggleAuthFilter: () => void;
   resetFilters: () => void;
+
+  setTransparentMode: (on: boolean) => void;
 }
 
 const defaultFilters: TrafficFilters = {
@@ -82,6 +86,7 @@ export const useTrafficStore = create<TrafficState>((set, get) => ({
   capturing: false,
   mockMode: true,
   captureMode: null,
+  transparentMode: false,
 
   filters: defaultFilters,
 
@@ -151,6 +156,8 @@ export const useTrafficStore = create<TrafficState>((set, get) => ({
   toggleAuthFilter: () =>
     set((s) => ({ filters: { ...s.filters, hasAuthToken: !s.filters.hasAuthToken } })),
   resetFilters: () => set({ filters: defaultFilters }),
+
+  setTransparentMode: (on) => set({ transparentMode: on }),
 }));
 
 // ---------------------------------------------------------------------------

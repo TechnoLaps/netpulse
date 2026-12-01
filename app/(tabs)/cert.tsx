@@ -12,10 +12,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShieldCheck, ShieldAlert, Copy, Check } from 'lucide-react-native';
 import { colors, radius, spacing } from '../../theme/colors';
 import VpnInterceptor from '../../modules/vpn-interceptor';
+import { useTrafficStore } from '../../store/useTrafficStore';
 
 export default function CertScreen() {
   const insets = useSafeAreaInsets();
   const available = VpnInterceptor.isAvailable;
+  const transparentMode = useTrafficStore((s) => s.transparentMode);
+  const setTransparentMode = useTrafficStore((s) => s.setTransparentMode);
   const [pem, setPem] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -70,6 +73,23 @@ export default function CertScreen() {
               <Text style={styles.installText}>Install certificate</Text>
             </Pressable>
           </View>
+
+          <Pressable
+            onPress={() => setTransparentMode(!transparentMode)}
+            style={styles.modeRow}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modeTitle}>Transparent capture (experimental)</Text>
+              <Text style={styles.modeBody}>
+                Off: reliable proxy mode — captures apps that honor the system proxy.
+                On: routes all traffic through the tun2socks engine to also catch
+                proxy-ignoring apps. Still being hardened; turn off if capture fails.
+              </Text>
+            </View>
+            <View style={[styles.switchTrack, transparentMode && styles.switchTrackOn]}>
+              <View style={[styles.switchKnob, transparentMode && styles.switchKnobOn]} />
+            </View>
+          </Pressable>
 
           <Text style={styles.stepsTitle}>How it works</Text>
           <Step n={1} text="Tap Install certificate and confirm the system dialog (you may be asked to set a screen lock)." />
@@ -181,6 +201,37 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   warnText: { color: colors.warning, fontSize: 12, lineHeight: 18 },
+  modeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.lg,
+  },
+  modeTitle: { color: colors.text, fontSize: 13.5, fontWeight: '700' },
+  modeBody: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 4 },
+  switchTrack: {
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    justifyContent: 'center',
+    padding: 2,
+  },
+  switchTrackOn: { backgroundColor: colors.emerald, borderColor: colors.emerald },
+  switchKnob: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.textMuted,
+  },
+  switchKnobOn: { backgroundColor: colors.bg, alignSelf: 'flex-end' },
   pemHeader: {
     flexDirection: 'row',
     alignItems: 'center',

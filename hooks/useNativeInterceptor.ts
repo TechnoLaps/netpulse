@@ -9,6 +9,7 @@
  */
 
 import { useEffect } from 'react';
+import { Alert } from 'react-native';
 import VpnInterceptor, {
   type NativeTransactionEvent,
   type VpnStatusEvent,
@@ -44,6 +45,9 @@ export const useNativeInterceptor = (): { nativeAvailable: boolean } => {
         }
         if (event.state === 'stopped' || event.state === 'error') {
           useTrafficStore.setState({ capturing: false, captureMode: null });
+        }
+        if (event.state === 'error') {
+          Alert.alert('Capture stopped', event.message ?? 'The capture service reported an error.');
         }
       }
     );

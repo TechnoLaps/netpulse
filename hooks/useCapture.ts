@@ -45,7 +45,8 @@ export const useCapture = (): { capturing: boolean; toggle: () => Promise<void> 
       const labels = selectedPackages.map(
         (p) => apps.find((a) => a.packageName === p)?.label ?? p
       );
-      await VpnInterceptor.start(selectedPackages, labels);
+      const mode = state.transparentMode ? 'tunnel' : 'proxy';
+      await VpnInterceptor.start(selectedPackages, labels, mode);
       useTrafficStore.setState({ capturing: true });
     } catch (err) {
       Alert.alert('Could not start capture', String(err));

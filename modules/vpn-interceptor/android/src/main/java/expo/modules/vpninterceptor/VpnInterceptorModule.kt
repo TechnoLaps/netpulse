@@ -78,7 +78,7 @@ class VpnInterceptorModule : Module() {
     }
 
     // -- Session control -----------------------------------------------------
-    AsyncFunction("start") { allowedPackages: List<String>, allowedLabels: List<String>, promise: Promise ->
+    AsyncFunction("start") { allowedPackages: List<String>, allowedLabels: List<String>, mode: String, promise: Promise ->
       // Register the emitter first so no early status/transaction event is lost.
       NetPulseVpnService.bindEmitter { name, body -> sendEvent(name, body) }
       val intent = Intent(context, NetPulseVpnService::class.java).apply {
@@ -91,6 +91,7 @@ class VpnInterceptorModule : Module() {
           NetPulseVpnService.EXTRA_ALLOWED_LABELS,
           ArrayList(allowedLabels)
         )
+        putExtra(NetPulseVpnService.EXTRA_MODE, mode)
       }
       context.startService(intent)
       promise.resolve(null)

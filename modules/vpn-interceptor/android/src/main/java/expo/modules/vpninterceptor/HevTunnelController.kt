@@ -38,8 +38,9 @@ class HevTunnelController(private val context: Context) : TunnelController {
     }
 
   override fun start(tunFd: ParcelFileDescriptor, socksPort: Int): Boolean {
+    val logFile = File(context.cacheDir, "hev-tunnel.log")
     val config = File(context.cacheDir, "hev-tunnel.yml")
-    config.writeText(buildConfig(socksPort))
+    config.writeText(buildConfig(socksPort, logFile.absolutePath))
     // The engine uses the fd but does not close it; the service closes the PFD.
     val started = try {
       TProxyService.TProxyStartService(config.absolutePath, tunFd.fd)
@@ -59,7 +60,7 @@ class HevTunnelController(private val context: Context) : TunnelController {
     }
   }
 
-  private fun buildConfig(socksPort: Int): String =
+  private fun buildConfig(socksPort: Int, logPath: String): String =
     """
     tunnel:
       mtu: $TUNNEL_MTU
@@ -75,6 +76,7 @@ class HevTunnelController(private val context: Context) : TunnelController {
       netmask: 255.192.0.0
       cache-size: 10000
     misc:
-      log-level: warn
+      log-file: $logPath
+      log-level: info
     """.trimIndent()
 }
