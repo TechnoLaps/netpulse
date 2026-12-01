@@ -87,7 +87,10 @@ jobs:
             adb shell am start -a android.intent.action.VIEW -d "netpulse:///cert" com.netpulse.inspector || true
             sleep 8
             # The UI dump only contains on-screen nodes; scroll to the PEM first.
-            for s in 1 2 3 4; do adb shell input swipe 540 1700 540 500 300; sleep 1; done
+            SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -n 1)
+            W=${SIZE%x*}; H=${SIZE#*x}
+            echo "screen: ${W}x${H}"
+            for s in 1 2 3 4 5; do adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*20/100)) 300; sleep 1; done
             adb exec-out screencap -p > screen-cert.png || true
             adb exec-out uiautomator dump /dev/tty > ui-cert.xml 2>/dev/null || true
             if grep -q "BEGIN CERTIFICATE" ui-cert.xml; then echo "CA_PEM: RENDERED (signer OK)"; else echo "CA_PEM: MISSING (signer failed?)"; fi
