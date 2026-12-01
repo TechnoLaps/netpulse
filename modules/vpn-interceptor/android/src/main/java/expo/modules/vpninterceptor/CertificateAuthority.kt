@@ -22,7 +22,6 @@ import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.PrivateKey
-import java.security.Security
 import java.security.cert.X509Certificate
 import java.util.Date
 import java.util.concurrent.ConcurrentHashMap
@@ -48,12 +47,12 @@ class CertificateAuthority(context: Context) {
     private const val KEY_SIZE = 2048
     private const val SIG_ALG = "SHA256withRSA"
 
-    init {
-      // Register BouncyCastle as a provider (named "BC"). Safe to call repeatedly.
-      if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
-        Security.addProvider(BouncyCastleProvider())
-      }
-    }
+    // Android ships its own stripped-down provider already named "BC", so
+    // Security.addProvider(BouncyCastleProvider()) is a no-op and looking the
+    // provider up by the name "BC" returns Android's, which cannot build a
+    // SHA256withRSA ContentSigner. Keep our own instance and pass it directly to
+    // every builder instead of referencing it by name.
+    private val BC_PROVIDER: java.security.Provider = BouncyCastleProvider()
   }
 
   private val keystoreFile = File(context.filesDir, KEYSTORE_FILE)
@@ -145,11 +144,11 @@ class CertificateAuthority(context: Context) {
     )
 
     val signer = JcaContentSignerBuilder(SIG_ALG)
-      .setProvider(BouncyCastleProvider.PROVIDER_NAME)
+      .setProvider(BC_PROVIDER)
       .build(keyPair.private)
     val holder = builder.build(signer)
     val cert = JcaX509CertificateConverter()
-      .setProvider(BouncyCastleProvider.PROVIDER_NAME)
+      .setProvider(BC_PROVIDER)
       .getCertificate(holder)
     return cert to keyPair.private
   }
@@ -212,11 +211,11 @@ class CertificateAuthority(context: Context) {
     )
 
     val signer = JcaContentSignerBuilder(SIG_ALG)
-      .setProvider(BouncyCastleProvider.PROVIDER_NAME)
+      .setProvider(BC_PROVIDER)
       .build(caKey)
     val holder = builder.build(signer)
     return JcaX509CertificateConverter()
-      .setProvider(BouncyCastleProvider.PROVIDER_NAME)
+      .setProvider(BC_PROVIDER)
       .getCertificate(holder)
   }
 
