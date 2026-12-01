@@ -82,6 +82,13 @@ jobs:
             sleep 6
             adb exec-out screencap -p > screen-apps.png || true
             adb exec-out uiautomator dump /dev/tty > ui-apps.xml 2>/dev/null || true
+            # Open the Cert tab: generating the root CA exercises the certificate
+            # signer. If it works, the PEM ("BEGIN CERTIFICATE") renders.
+            adb shell am start -a android.intent.action.VIEW -d "netpulse:///cert" com.netpulse.inspector || true
+            sleep 8
+            adb exec-out screencap -p > screen-cert.png || true
+            adb exec-out uiautomator dump /dev/tty > ui-cert.xml 2>/dev/null || true
+            if grep -q "BEGIN CERTIFICATE" ui-cert.xml; then echo "CA_PEM: RENDERED (signer OK)"; else echo "CA_PEM: MISSING (signer failed?)"; fi
             adb shell pidof com.netpulse.inspector > pid2.txt || true
             adb logcat -d -b crash > crash.txt || true
             adb logcat -d > logcat.txt || true
@@ -101,6 +108,8 @@ jobs:
             screen-feed.png
             screen-apps.png
             ui-apps.xml
+            screen-cert.png
+            ui-cert.xml
             pid.txt
             pid2.txt
           if-no-files-found: warn
