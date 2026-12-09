@@ -185,20 +185,24 @@ class NetPulseVpnService : VpnService() {
   }
 
   private fun applyAppFilter(builder: Builder) {
-    if (allowedPackages.isNotEmpty()) {
-      for (pkg in allowedPackages) {
-        try {
-          builder.addAllowedApplication(pkg)
-        } catch (e: PackageManager.NameNotFoundException) {
-          Log.w(TAG, "Package not installed, skipping: $pkg")
-        }
+    var allowedCount = 0
+    for (pkg in allowedPackages) {
+      try {
+        builder.addAllowedApplication(pkg)
+        allowedCount++
+      } catch (e: PackageManager.NameNotFoundException) {
+        Log.w(TAG, "Package not installed, skipping: $pkg")
       }
     }
-    // Never route our own app through the tunnel (avoid loops).
-    try {
-      builder.addDisallowedApplication(packageName)
-    } catch (e: PackageManager.NameNotFoundException) {
-      Log.w(TAG, "Could not exclude self", e)
+    // addAllowedApplication and addDisallowedApplication are mutually exclusive
+    // on a VpnService.Builder. An allow-list already excludes our own app (we are
+    // never in it), so only exclude ourselves when there is no allow-list.
+    if (allowedCount == 0) {
+      try {
+        builder.addDisallowedApplication(packageName)
+      } catch (e: PackageManager.NameNotFoundException) {
+        Log.w(TAG, "Could not exclude self", e)
+      }
     }
   }
 
