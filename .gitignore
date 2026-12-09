@@ -35,3 +35,6 @@ dist-apk/
 
 # fetched native engine source (cloned in CI)
 modules/vpn-interceptor/android/src/main/jni/
+
+# local diagnostics
+_diag/
