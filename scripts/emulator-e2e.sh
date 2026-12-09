@@ -12,10 +12,8 @@ tap_text() {
   local node
   node=$(tr '>' '\n' < ui.xml | grep -F "$1" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
   if [ -z "$node" ]; then echo "  tap_text: '$1' NOT FOUND"; return 1; fi
-  local nums; nums=$(echo "$node" | grep -oE '[0-9]+')
-  local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<EOF
-$nums
-EOF
+  local nums; nums=$(echo "$node" | grep -oE '[0-9]+' | tr '\n' ' ')
+  local x1 y1 x2 y2; read -r x1 y1 x2 y2 <<< "$nums"
   local cx=$(((x1 + x2) / 2)); local cy=$(((y1 + y2) / 2))
   echo "  tap '$1' at ${cx},${cy}"
   adb shell input tap "$cx" "$cy"
@@ -38,10 +36,9 @@ echo "   app rows visible: $(grep -oE 'text="com\.[a-zA-Z0-9._]+"' ui.xml | wc -
 adb exec-out screencap -p > 02-apps.png
 FIRST=$(tr '>' '\n' < ui.xml | grep -F 'text="com.' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
 if [ -n "$FIRST" ]; then
-  N=$(echo "$FIRST" | grep -oE '[0-9]+'); read -r a b c d <<EOF
-$N
-EOF
+  N=$(echo "$FIRST" | grep -oE '[0-9]+' | tr '\n' ' '); read -r a b c d <<< "$N"
   adb shell input tap $(((a + c) / 2)) $(((b + d) / 2)); echo "   selected first app"
+  sleep 1; dump; echo "   selected count line: $(grep -oE 'text="[0-9]+ of [0-9]+ selected"' ui.xml | head -1)"
 fi
 sleep 2; adb exec-out screencap -p > 03-apps-selected.png
 
