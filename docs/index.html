@@ -133,6 +133,7 @@
   .rows .m { font: 500 14px/1.5 var(--code); }
   .rows .p { font: 400 14px/1.5 var(--code); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rows .h { grid-column: 2; color: var(--app-soft); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rows li { overflow: hidden; }
   .rows .s { text-align: right; }
   .rows .t { color: var(--app-soft); font-size: 14px; text-align: right; }
   .GET { color: #34d399; } .POST { color: #7db4fb; } .PUT { color: #fbbf24; } .DELETE { color: #fb8f8f; }
@@ -207,6 +208,18 @@
     .actions .btn { width: 100%; }
     .tabs button { padding: 0 10px; }
     ol.steps li { padding-left: 50px; }
+  }
+  /* Setup steps fill in as they scroll into view (static where unsupported). */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      ol.steps li:not(:last-child)::after {
+        background: linear-gradient(var(--green), var(--green)) no-repeat 0 0 / 100% 0%, var(--grid-bold);
+        animation: fill linear both; animation-timeline: view(); animation-range: entry 90% cover 48%;
+      }
+      ol.steps li::before { animation: arrive linear both; animation-timeline: view(); animation-range: entry 40% cover 26%; }
+    }
+    @keyframes fill { to { background-size: 100% 100%, auto; } }
+    @keyframes arrive { from { background: var(--grid-bold); color: var(--ink); transform: scale(.72); } }
   }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
@@ -373,14 +386,26 @@
   let next = 0, on = true, picked = null, tab = 'token', shown = [];
   const tone = (s) => (s >= 500 ? 'bad' : s >= 400 ? 'warn' : 'ok');
 
-  function add() {
+  // The beat always plays. The row waits while someone is choosing one, so the
+  // list doesn't move under them.
+  const waiting = [];
+  const busy = () => (canHover && rows.matches(':hover')) || rows.querySelector(':focus-visible');
+  function arrive() {
     const c = { ...calls[next++ % calls.length] };
+    beat(c);
+    waiting.push(c);
+    if (waiting.length > 8) waiting.shift();
+  }
+  function flush() { while (waiting.length && !busy()) add(waiting.shift(), true); }
+
+  function add(c, animate) {
     const li = document.createElement('li');
     li.innerHTML = `<button type="button"><span class="m ${c.m}">${c.m}</span><span class="p">${esc(c.p)}</span><span class="s ${tone(c.s)}">${c.s}</span><span class="h">${c.h}</span><span class="t">${c.ms} ms</span></button>`;
     c.el = li.firstChild;
     c.el.onclick = () => pick(c);
     const y = rows.scrollTop, before = rows.scrollHeight;
     rows.prepend(li);
+    if (animate && !calm && y === 0) li.animate([{ height: 0, opacity: 0, background: '#17483a' }, { height: li.offsetHeight + 'px', opacity: 1, background: '#17483a', offset: .35 }, { height: li.offsetHeight + 'px', background: 'transparent' }], { duration: 1100, easing: 'ease-out' });
     if (y > 0) rows.scrollTop = y + rows.scrollHeight - before; // don't move the list under the reader
     shown.unshift(c);
     if (shown.length > 24) {
@@ -388,7 +413,6 @@
       old.el.parentNode.remove();
       shown = shown.filter((x) => x !== old);
     }
-    beat(c);
     return c;
   }
 
@@ -440,6 +464,19 @@
     const t = tabs[(tabs.findIndex((x) => x.dataset.tab === tab) + step + tabs.length) % tabs.length];
     tab = t.dataset.tab; render(); t.focus();
   };
+
+  // Until someone uses the demo, it walks through the tabs by itself.
+  const demo = document.querySelector('.demo'), inspect = document.querySelector('.inspect');
+  let touring = !calm, tourWait = 0;
+  for (const type of ['pointerdown', 'keydown']) demo.addEventListener(type, (e) => { if (!e.target.closest('#capture')) touring = false; });
+  function tour() {
+    const i = tabs.findIndex((x) => x.dataset.tab === tab) + 1;
+    tab = tabs[i % tabs.length].dataset.tab;
+    if (i === tabs.length) pick(shown.slice(0, 7).find((c) => c !== picked && (c.s >= 400 || c.body)) || shown[0]);
+    else render();
+    panel.animate([{ opacity: 0, transform: 'translateX(14px)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
+  }
+
   capture.onclick = () => { on = !on; capture.dataset.on = on; capture.textContent = on ? 'Stop capture' : 'Start capture'; };
 
   document.addEventListener('click', async (e) => {
@@ -454,9 +491,11 @@
   // ---- Chart strip ----------------------------------------------------------
   const cv = $('strip'), cx = cv.getContext('2d');
   const SPEED = 62; // px per second
-  let beats = [], clock = 0, W = 0, H = 0;
-  function beat(c) { beats.push({ at: clock, tall: Math.min(1, .28 + Math.log10(c.ms / 50) * .52), bad: c.s >= 400 }); }
+  const PEN = 40; // gap between the pen and the right edge
+  let beats = [], clock = 0, W = 0, H = 0, drawn = calm ? 1 : 0;
   const SHAPE = [[-26, 0], [-19, .12], [-12, 0], [-7, -.16], [0, 1], [7, -.3], [13, 0], [22, .16], [32, 0]];
+  // A beat starts just ahead of the pen, so the pen traces it as the paper moves.
+  function beat(c) { beats.push({ at: clock + 26 / SPEED, tall: Math.min(1, .28 + Math.log10(c.ms / 50) * .52), bad: c.s >= 400 }); }
 
   function size() {
     const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
@@ -464,42 +503,59 @@
   }
   function draw() {
     cx.clearRect(0, 0, W, H);
-    const base = H * .72, amp = H * .56, x = (t) => W - 40 - (clock - t) * SPEED;
+    const base = H * .72, amp = H * .56, x = (t) => W - PEN - (clock - t) * SPEED;
     beats = beats.filter((b) => x(b.at) > -60);
+    const pen = (W - PEN) * drawn;
+    let penY = base, penBad = false;
     cx.lineWidth = 2.5; cx.lineJoin = cx.lineCap = 'round';
+    cx.save(); cx.beginPath(); cx.rect(0, 0, pen, H); cx.clip();
     let from = 0;
     const flat = (to) => { cx.strokeStyle = '#08704d'; cx.beginPath(); cx.moveTo(from, base); cx.lineTo(to, base); cx.stroke(); };
     for (const b of beats) {
-      const mid = x(b.at) - 34;
+      const mid = x(b.at);
       flat(Math.max(from, mid - 26));
       cx.strokeStyle = b.bad ? '#b3261e' : '#08704d';
       cx.beginPath();
       SHAPE.forEach(([dx, dy], i) => cx[i ? 'lineTo' : 'moveTo'](mid + dx, base - dy * amp * b.tall));
       cx.stroke();
+      const i = SHAPE.findIndex(([dx]) => mid + dx >= pen);
+      if (i > 0) {
+        const [x0, y0] = SHAPE[i - 1], [x1, y1] = SHAPE[i], k = (pen - mid - x0) / (x1 - x0);
+        penY = base - (y0 + (y1 - y0) * k) * amp * b.tall; penBad = b.bad;
+      }
       from = mid + 32;
     }
-    flat(W - 40);
-    cx.fillStyle = '#08704d'; cx.beginPath(); cx.arc(W - 40, base, 5, 0, 7); cx.fill();
+    flat(W);
+    cx.restore();
+    cx.fillStyle = penBad ? '#b3261e' : '#08704d'; cx.beginPath(); cx.arc(pen, penY, 5.5, 0, 7); cx.fill();
   }
 
   // Start with a chart that already has history.
   const GAP = 1.9;
   const history = Math.ceil(innerWidth / (SPEED * GAP)) + 1;
   next = (calls.length * 9 + 4 - history) % calls.length; // the newest row is the expired-token call
-  for (let i = 0; i < history; i++) { add(); clock += GAP; }
+  for (let i = 0; i < history; i++) { const c = { ...calls[next++ % calls.length] }; beat(c); add(c); clock += GAP; }
   pick(shown[0]);
   size();
   addEventListener('resize', size);
 
   let last = 0, wait = 0, visible = true;
-  new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }).observe(cv);
+  const seen = new Map();
+  const io = new IntersectionObserver((es) => { es.forEach((e) => seen.set(e.target, e.isIntersecting)); visible = [...seen.values()].some(Boolean); });
+  io.observe(cv); io.observe(demo);
   if (calm) { on = false; capture.dataset.on = 'false'; capture.textContent = 'Start capture'; }
   requestAnimationFrame(function tick(t) {
-    const dt = Math.min(.05, (t - last) / 1000); last = t;
-    // Hold new rows while someone is choosing one, so the list doesn't move under them.
-    if (on && visible && !(canHover && rows.matches(':hover')) && !rows.querySelector(':focus-visible')) {
-      clock += dt; wait += dt;
-      if (wait > GAP) { wait = 0; add(); }
+    // Real elapsed time, so the pace holds when a browser lowers the frame rate.
+    const dt = last ? Math.min(1.5, (t - last) / 1000) : 0; last = t;
+    if (visible) {
+      if (drawn < 1) drawn = Math.min(1, drawn + dt / 1.4);
+      else if (on) {
+        clock += dt; wait += dt;
+        while (wait > GAP) { wait -= GAP; arrive(); }
+        tourWait = touring && !(canHover && inspect.matches(':hover')) ? tourWait + dt : 0;
+        if (tourWait > 3.2) { tourWait = 0; tour(); }
+      }
+      flush();
       draw();
     }
     requestAnimationFrame(tick);

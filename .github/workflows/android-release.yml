@@ -84,6 +84,9 @@ jobs:
             echo "NETPULSE_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
             echo "NETPULSE_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
             echo "Using provided release keystore." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            echo "::error::Signing secrets are missing. A public release must use the permanent key, or updates won't install over existing copies."
+            exit 1
           else
             PW=$(openssl rand -hex 16)
             keytool -genkeypair -v -keystore "$KS" -alias netpulse \
@@ -108,6 +111,21 @@ jobs:
         run: |
           unzip -l android/app/build/outputs/apk/release/app-release.apk | grep -q "libhev-socks5-tunnel.so" \
             || (echo "::error::tun2socks engine missing from APK" && exit 1)
+
+      # The certificate fingerprint is public. It must stay the same for every
+      # release, or Android refuses to update an installed copy.
+      - name: Check the signing certificate
+        env:
+          EXPECTED: d7cf50f1fe16308106026c254f7d69103f4316db0fe665ecddfb4003a31c8470
+        run: |
+          set -e
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          ACTUAL=$("$SIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+          echo "Signed with: $ACTUAL" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            [ "$GITHUB_REF_TYPE" = "tag" ] && { echo "::error::Not signed with the permanent release key."; exit 1; }
+            echo "::warning::Not signed with the permanent release key."
+          fi
 
       - name: Upload release APK (workflow artifact)
         uses: actions/upload-artifact@v4
