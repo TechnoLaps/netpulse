@@ -539,7 +539,7 @@
   size();
   addEventListener('resize', size);
 
-  let last = 0, wait = 0, visible = true;
+  let last = 0, wait = GAP, visible = true;
   const seen = new Map();
   const io = new IntersectionObserver((es) => { es.forEach((e) => seen.set(e.target, e.isIntersecting)); visible = [...seen.values()].some(Boolean); });
   io.observe(cv); io.observe(demo);
