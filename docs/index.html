@@ -3,159 +3,508 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>NetPulse Inspector — on-device API traffic inspector</title>
-<meta name="description" content="On-device HTTP(S) traffic logger, token/JWT inspector and cURL generator for Android. Open source." />
+<title>NetPulse Inspector: see your Android app's API traffic on the phone</title>
+<meta name="description" content="NetPulse Inspector shows the HTTP and HTTPS requests your Android app makes, decodes its tokens, and turns any call into cURL, HAR or Postman. It runs on the phone, with no computer attached." />
+<link rel="canonical" href="https://techno-labs.org/netpulse/" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="TechnoLabs" />
+<meta property="og:url" content="https://techno-labs.org/netpulse/" />
+<meta property="og:title" content="NetPulse Inspector" />
+<meta property="og:description" content="See every request your Android app makes, on the phone it runs on." />
+<meta property="og:image" content="https://techno-labs.org/netpulse/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="NetPulse Inspector: see every request your app makes" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="theme-color" content="#e9f4ec" />
 <link rel="icon" href="./icon.png" />
+<link rel="apple-touch-icon" href="./icon.png" />
+<script>
+  // The page now lives on techno-labs.org; send visitors from the old address there.
+  if (location.hostname === 'technolaps.github.io') {
+    location.replace('https://techno-labs.org/netpulse/' + location.hash);
+  }
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "NetPulse Inspector",
+  "operatingSystem": "Android 10 or newer",
+  "applicationCategory": "DeveloperApplication",
+  "url": "https://techno-labs.org/netpulse/",
+  "downloadUrl": "https://github.com/TechnoLaps/netpulse/releases/latest",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "publisher": { "@type": "Organization", "name": "TechnoLabs", "url": "https://techno-labs.org/" }
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Spline+Sans+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   :root {
-    --bg: #0b0f17; --surface: #111726; --surface-alt: #0e1420;
-    --border: #1f2937; --text: #e5e9f0; --muted: #94a3b8; --faint: #64748b;
-    --emerald: #34d399; --indigo: #818cf8; --amber: #fbbf24; --danger: #f87171;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --paper: #e9f4ec;
+    --paper-lift: #f6fbf7;
+    --grid-fine: #d8eadd;
+    --grid-bold: #bfdbc8;
+    --ink: #0c2b23;
+    --ink-soft: #3f5c52;
+    --green: #08704d;
+    --red: #b3261e;
+    --app: #0b0f17;
+    --app-lift: #131a29;
+    --app-line: #26324a;
+    --app-text: #e5e9f0;
+    --app-soft: #9fb0c8;
+    --code: 'Spline Sans Mono', ui-monospace, Consolas, monospace;
+    --gutter: clamp(18px, 4.5vw, 64px);
   }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  html { scroll-behavior: smooth; scroll-padding-top: 24px; -webkit-text-size-adjust: 100%; }
   body {
-    margin: 0; background: var(--bg); color: var(--text);
-    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-    line-height: 1.6;
+    margin: 0; background: var(--paper); color: var(--ink);
+    font: 400 17px/1.6 Archivo, system-ui, sans-serif;
   }
-  a { color: var(--indigo); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
-  .nav {
-    display: flex; align-items: center; gap: 12px;
-    padding: 18px 20px; max-width: 1040px; margin: 0 auto;
+  a { color: var(--green); text-underline-offset: 3px; }
+  :focus-visible { outline: 3px solid var(--green); outline-offset: 3px; border-radius: 4px; }
+  .skip { position: absolute; left: -999px; }
+  .skip:focus { left: 12px; top: 12px; z-index: 5; background: var(--ink); color: #fff; padding: 10px 14px; }
+  h1, h2 { font-stretch: 118%; font-weight: 750; letter-spacing: -.025em; text-wrap: balance; margin: 0; }
+  h1 { font-size: clamp(38px, 6vw, 82px); line-height: 1.0; max-width: 13ch; }
+  h2 { font-size: clamp(28px, 3.6vw, 46px); line-height: 1.08; max-width: 18ch; }
+  h3 { font-size: 19px; line-height: 1.3; font-weight: 700; margin: 0; }
+  p { margin: 0; text-wrap: pretty; }
+
+  /* Header */
+  header.site { display: flex; align-items: center; gap: 26px; padding: 18px var(--gutter); }
+  .brand { display: flex; align-items: center; gap: 11px; font-weight: 700; color: var(--ink); text-decoration: none; margin-right: auto; }
+  .brand img { width: 36px; height: 36px; border-radius: 9px; display: block; }
+  header.site nav { display: flex; gap: 6px; }
+  header.site nav a { color: var(--ink); text-decoration: none; font-weight: 550; font-size: 16px; padding: 10px; }
+  header.site nav a:hover { text-decoration: underline; }
+
+  /* Hero */
+  .hero-copy {
+    display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr);
+    gap: 24px clamp(28px, 5vw, 80px); align-items: end;
+    padding: clamp(22px, 4vw, 52px) var(--gutter) 30px;
   }
-  .nav img { width: 34px; height: 34px; border-radius: 8px; }
-  .nav .name { font-weight: 800; letter-spacing: .3px; }
-  .nav .spacer { flex: 1; }
-  .nav a { color: var(--muted); font-size: 14px; font-weight: 600; }
+  .hero-copy p { font-size: clamp(17px, 1.5vw, 20px); color: var(--ink-soft); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; margin-top: 20px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px;
+    background: var(--ink); color: #fff; font-weight: 650; text-decoration: none; border-radius: 8px;
+  }
+  .btn:hover { background: var(--green); }
+  .actions .plain { font-weight: 600; padding: 12px 0; }
+  .fine { font-size: 15px !important; margin-top: 12px; }
 
-  .hero { text-align: center; padding: 56px 20px 40px; }
-  .hero img { width: 112px; height: 112px; border-radius: 26px;
-    box-shadow: 0 0 60px rgba(52,211,153,.25); }
-  .hero h1 { font-size: clamp(32px, 6vw, 52px); margin: 22px 0 10px; letter-spacing: -1px; }
-  .hero .tag { color: var(--muted); font-size: clamp(16px, 2.6vw, 20px); max-width: 620px; margin: 0 auto; }
-  .badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 18px 0 26px; }
-  .badge { font-size: 12px; color: var(--muted); border: 1px solid var(--border);
-    border-radius: 999px; padding: 5px 12px; font-family: var(--mono); }
-  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  .btn { display: inline-flex; align-items: center; gap: 9px; font-weight: 700;
-    font-size: 15px; padding: 13px 22px; border-radius: 12px; border: 1px solid transparent; }
-  .btn-primary { background: var(--emerald); color: #06281d; }
-  .btn-primary:hover { text-decoration: none; filter: brightness(1.05); }
-  .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
-  .btn-ghost:hover { text-decoration: none; background: #1a2234; }
-  .cta .note { color: var(--faint); font-size: 12px; margin-top: 10px; flex-basis: 100%; }
+  /* Chart strip */
+  .strip {
+    position: relative; height: 168px; border-block: 1px solid var(--grid-bold);
+    background-color: var(--paper-lift);
+    background-image:
+      linear-gradient(var(--grid-bold) 1px, transparent 1px), linear-gradient(90deg, var(--grid-bold) 1px, transparent 1px),
+      linear-gradient(var(--grid-fine) 1px, transparent 1px), linear-gradient(90deg, var(--grid-fine) 1px, transparent 1px);
+    background-size: 60px 60px, 60px 60px, 12px 12px, 12px 12px;
+  }
+  .strip canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .strip-note { padding: 12px var(--gutter) 0; font-size: 15px; color: var(--ink-soft); }
 
-  section { padding: 44px 0; border-top: 1px solid var(--border); }
-  h2 { font-size: 26px; letter-spacing: -.5px; margin: 0 0 8px; }
-  .lead { color: var(--muted); margin: 0 0 26px; }
+  /* Demo */
+  .demo-wrap { padding: 22px var(--gutter) 0; }
+  .demo {
+    background: var(--app); color: var(--app-text); border-radius: 18px; overflow: hidden;
+    display: grid; grid-template-columns: minmax(320px, 5fr) 7fr; height: 560px;
+  }
+  .feed { border-right: 1px solid var(--app-line); display: flex; flex-direction: column; min-height: 0; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--app-line); }
+  .bar span { font-size: 15px; color: var(--app-soft); }
+  .capture { border: 0; cursor: pointer; font: 650 15px Archivo, sans-serif; min-height: 44px; padding: 0 16px; border-radius: 8px; background: #f98b8b; color: #2b0707; }
+  .capture[data-on="false"] { background: #34d399; color: #04261a; }
+  .demo :focus-visible { outline-color: #34d399; outline-offset: -3px; }
+  .rows { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; scrollbar-color: var(--app-line) transparent; }
+  .rows button {
+    width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--app-line); background: none; color: inherit; cursor: pointer;
+    display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 2px 10px; padding: 12px 16px; font: 400 15px/1.4 Archivo, sans-serif;
+  }
+  .rows button:hover { background: #101725; }
+  .rows button[aria-current="true"] { background: var(--app-lift); box-shadow: inset 3px 0 #34d399; }
+  .rows .m { font: 500 14px/1.5 var(--code); }
+  .rows .p { font: 400 14px/1.5 var(--code); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rows .h { grid-column: 2; color: var(--app-soft); font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rows .s { text-align: right; }
+  .rows .t { color: var(--app-soft); font-size: 14px; text-align: right; }
+  .GET { color: #34d399; } .POST { color: #7db4fb; } .PUT { color: #fbbf24; } .DELETE { color: #fb8f8f; }
+  .ok { color: #34d399; } .warn { color: #fbbf24; } .bad { color: #fb8f8f; }
+  .inspect { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .tabs { display: flex; border-bottom: 1px solid var(--app-line); overflow-x: auto; flex: none; }
+  .tabs button { flex: 1 0 auto; min-height: 52px; padding: 0 16px; border: 0; background: none; color: var(--app-soft); font: 600 15px Archivo, sans-serif; cursor: pointer; border-bottom: 3px solid transparent; }
+  .tabs button[aria-selected="true"] { color: #34d399; border-color: #34d399; }
+  .panel { padding: 18px; overflow: auto; flex: 1; }
+  .panel p { color: var(--app-soft); font-size: 15px; margin-bottom: 12px; }
+  .panel h3 { font-size: 15px; color: #fff; margin: 0 0 6px; }
+  .panel pre { margin: 0 0 18px; }
+  pre { font: 400 14px/1.65 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .secret { color: #fcd34d; }
+  .copy { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid #45597d; background: none; color: #fff; font: 600 15px Archivo, sans-serif; cursor: pointer; }
+  .copy:hover { background: var(--app-lift); }
 
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
-  .card h3 { margin: 0 0 6px; font-size: 16px; }
-  .card p { margin: 0; color: var(--muted); font-size: 14px; }
-  .card .ic { font-size: 22px; }
+  /* Sections */
+  section { padding: clamp(68px, 9vw, 128px) var(--gutter) 0; }
+  .split { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 28px clamp(28px, 6vw, 96px); }
+  .intro { color: var(--ink-soft); margin-top: 16px; max-width: 40ch; }
+  dl.uses { margin: 0; }
+  dl.uses > div { display: grid; grid-template-columns: 9.5em 1fr; gap: 4px 24px; padding: 20px 0; border-bottom: 1px solid var(--grid-bold); }
+  dl.uses > div:first-child { padding-top: 6px; }
+  dl.uses dt { font-weight: 700; font-size: 19px; line-height: 1.4; }
+  dl.uses dd { margin: 0; color: var(--ink-soft); max-width: 58ch; }
 
-  ol.steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
-  ol.steps li { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px 16px 16px 56px; position: relative; color: var(--muted); }
-  ol.steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 16px; top: 14px;
-    width: 26px; height: 26px; border-radius: 50%; background: #3730a3; color: var(--indigo);
-    font-weight: 800; display: grid; place-items: center; font-size: 13px; }
-  ol.steps b { color: var(--text); }
+  ol.steps { list-style: none; margin: 0; padding: 0; counter-reset: s; }
+  ol.steps li { counter-increment: s; position: relative; padding: 0 0 34px 58px; }
+  ol.steps li::before {
+    content: counter(s); position: absolute; left: 0; top: -3px; width: 36px; height: 36px; border-radius: 50%;
+    background: var(--ink); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 16px;
+  }
+  ol.steps li:not(:last-child)::after { content: ''; position: absolute; left: 17px; top: 41px; bottom: 11px; width: 2px; background: var(--grid-bold); }
+  ol.steps p { color: var(--ink-soft); margin-top: 6px; max-width: 62ch; }
+  .snippet { background: var(--app); color: var(--app-text); border-radius: 10px; padding: 18px; margin-top: 14px; }
+  .snippet .copy { margin-top: 14px; }
 
-  .note-box { background: var(--surface-alt); border: 1px solid #fbbf2455; border-radius: 12px;
-    padding: 16px; color: var(--amber); font-size: 14px; }
-  code { font-family: var(--mono); background: var(--surface-alt); padding: 2px 6px; border-radius: 5px;
-    color: var(--emerald); font-size: .92em; }
-  pre { background: var(--surface-alt); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px; overflow-x: auto; }
-  pre code { background: none; padding: 0; color: var(--text); }
+  .reach { width: 100%; border-collapse: collapse; margin-top: 34px; }
+  .reach caption { text-align: left; color: var(--ink-soft); padding-bottom: 14px; }
+  .reach th, .reach td { text-align: left; vertical-align: top; padding: 18px 20px 18px 0; border-bottom: 1px solid var(--grid-bold); }
+  .reach thead th { font-size: 15px; font-weight: 600; color: var(--ink-soft); padding-block: 8px; }
+  .reach tbody th { font-weight: 700; width: 36%; }
+  .reach td:nth-child(2) { font-weight: 650; width: 20%; }
+  .reach .yes { color: var(--green); } .reach .no { color: var(--red); }
+  .reach td:last-child { color: var(--ink-soft); }
 
-  footer { border-top: 1px solid var(--border); padding: 28px 20px; color: var(--faint); font-size: 13px;
-    text-align: center; }
-  .muted { color: var(--muted); }
+  .private { background: var(--ink); color: #e7f3ec; margin-top: clamp(68px, 9vw, 128px); padding-block: clamp(56px, 7vw, 96px); }
+  .private p { color: #bcd3c8; max-width: 60ch; }
+  .private p + p { margin-top: 14px; }
+  .private a { color: #7fe3ba; }
+  .private :focus-visible, footer :focus-visible { outline-color: #7fe3ba; }
+  footer { background: var(--ink); color: #bcd3c8; padding: 0 var(--gutter) 36px; }
+  footer > div { border-top: 1px solid #2a4c42; padding-top: 24px; display: flex; flex-wrap: wrap; gap: 6px 26px; align-items: center; font-size: 16px; }
+  footer a { color: #e7f3ec; padding: 10px 0; }
+  footer span { margin-right: auto; }
+
+  @media (max-width: 860px) {
+    header.site nav a:not(.keep) { display: none; }
+    .hero-copy, .split { grid-template-columns: minmax(0, 1fr); }
+    .strip { height: 120px; }
+    .demo { grid-template-columns: minmax(0, 1fr); height: auto; border-radius: 14px; }
+    .feed { border-right: 0; border-bottom: 1px solid var(--app-line); }
+    .rows { height: 268px; flex: none; }
+    .panel { height: 380px; flex: none; }
+    .reach thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .reach tbody tr { display: block; padding: 16px 0; border-bottom: 1px solid var(--grid-bold); }
+    .reach tbody th, .reach td { display: block; width: auto !important; border: 0; padding: 0 0 4px; }
+  }
+  @media (max-width: 520px) {
+    dl.uses > div { grid-template-columns: 1fr; }
+    .actions .btn { width: 100%; }
+    .tabs button { padding: 0 10px; }
+    ol.steps li { padding-left: 50px; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
-  <nav class="nav">
-    <img src="./icon.png" alt="NetPulse" />
-    <span class="name">NetPulse Inspector</span>
-    <span class="spacer"></span>
-    <a href="#features">Features</a>
-    <a href="#install">Install</a>
-    <a href="https://github.com/TechnoLaps/netpulse">GitHub</a>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site">
+  <a class="brand" href="#main"><img src="./icon.png" alt="" width="36" height="36" />NetPulse Inspector</a>
+  <nav aria-label="Page">
+    <a href="#uses">What it does</a>
+    <a href="#setup">Set up</a>
+    <a href="#limits">Limits</a>
+    <a class="keep" href="https://github.com/TechnoLaps/netpulse">GitHub</a>
   </nav>
+</header>
 
-  <header class="hero">
-    <img src="./icon-512.png" alt="NetPulse Inspector icon" />
-    <h1>See what your apps say to the internet.</h1>
-    <p class="tag">An on-device HTTP(S) traffic logger, token &amp; JWT inspector, and cURL / HAR / Postman
-      generator for Android — all running locally on your phone.</p>
-    <div class="badges">
-      <span class="badge">Expo · React Native</span>
-      <span class="badge">Android 10+</span>
-      <span class="badge">arm64-v8a</span>
-      <span class="badge">MIT</span>
-    </div>
-    <div class="cta">
-      <a class="btn btn-primary" href="https://github.com/TechnoLaps/netpulse/releases/latest/download/app-release.apk">⬇ Download APK</a>
-      <a class="btn btn-ghost" href="https://github.com/TechnoLaps/netpulse">★ View source</a>
-      <span class="note">Sideload build — enable “install unknown apps”. Not on the Play Store.</span>
-    </div>
-  </header>
-
-  <div class="wrap">
-    <section id="features">
-      <h2>What it does</h2>
-      <p class="lead">A developer-grade traffic inspector that never leaves the device.</p>
-      <div class="grid">
-        <div class="card"><div class="ic">📡</div><h3>Live traffic feed</h3><p>Capture HTTP/HTTPS calls from the apps you select, with method, status, host, timing and size — filter by method, status, app or “has token”.</p></div>
-        <div class="card"><div class="ic">🔑</div><h3>Token &amp; JWT inspector</h3><p>Auto-extracts Bearer / API-key / Cookie credentials and decodes JWT header &amp; payload with expiry — one tap to copy.</p></div>
-        <div class="card"><div class="ic">🧰</div><h3>cURL generator</h3><p>Turn any captured request into a ready-to-run, shell-safe cURL command. Copy or share.</p></div>
-        <div class="card"><div class="ic">📦</div><h3>Export</h3><p>Export the whole session as HAR 1.2, a Postman v2.1 collection, or a runnable cURL bundle.</p></div>
-        <div class="card"><div class="ic">🔒</div><h3>On-device MITM</h3><p>A local proxy + VpnService intercept your selected apps’ traffic. Install the local CA to decrypt HTTPS. Nothing is sent to a server.</p></div>
-        <div class="card"><div class="ic">🧪</div><h3>Simulation mode</h3><p>Realistic mock traffic lets you try the whole UI before touching a real app.</p></div>
+<main id="main">
+  <div class="hero-copy">
+    <h1>See every request your app makes.</h1>
+    <div>
+      <p>NetPulse Inspector shows your Android app's API calls on the phone it runs on. Read the headers, body and token, then copy the call as cURL. No computer attached.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/TechnoLaps/netpulse/releases/latest/download/app-release.apk">Download the APK</a>
+        <a class="plain" href="#setup">How to set it up</a>
       </div>
-    </section>
-
-    <section id="install">
-      <h2>Install</h2>
-      <p class="lead">Two minutes, no computer required.</p>
-      <ol class="steps">
-        <li><b>Download the APK</b> from the button above (or the Releases page) directly on your phone.</li>
-        <li><b>Allow install</b> from your browser/file manager when Android prompts about unknown sources.</li>
-        <li><b>Open NetPulse → Cert tab → Install certificate</b> to trust the local CA (needed to decrypt HTTPS).</li>
-        <li><b>Pick a target app</b> on the Targets tab, then hit <b>Start Capture</b> and approve the VPN prompt.</li>
-      </ol>
-      <p class="muted" style="margin-top:16px">Prefer to build it yourself? Clone the repo and run the GitHub Actions workflow, or <code>npx expo run:android</code>.</p>
-    </section>
-
-    <section>
-      <h2>Scope &amp; ethics</h2>
-      <div class="note-box">
-        NetPulse inspects traffic on <b>your own device</b> for development and authorized security testing.
-        Decrypting HTTPS requires installing a local CA you control; apps that use certificate pinning will not
-        be decryptable. Only inspect apps and devices you are authorized to test.
-      </div>
-    </section>
-
-    <section>
-      <h2>Build from source</h2>
-      <pre><code>git clone https://github.com/TechnoLaps/netpulse
-cd netpulse
-npm install --legacy-peer-deps
-npx expo run:android   # or trigger the GitHub Actions build</code></pre>
-    </section>
+      <p class="fine">Free. Android 10 or newer, 64-bit ARM. Installed from the file, not Google Play.</p>
+    </div>
   </div>
 
-  <footer>
-    NetPulse Inspector · MIT License ·
-    <a href="https://github.com/TechnoLaps/netpulse">github.com/TechnoLaps/netpulse</a><br />
-    Built with Expo &amp; React Native. For authorized, on-device testing only.
-  </footer>
+  <div class="strip" aria-hidden="true"><canvas id="strip"></canvas></div>
+  <p class="strip-note">Each beat is one request. Taller beats took longer, and red ones failed.</p>
+
+  <div class="demo-wrap">
+    <div class="demo" role="group" aria-label="Interactive demo with simulated traffic">
+      <div class="feed">
+        <div class="bar">
+          <span>Simulated traffic</span>
+          <button class="capture" id="capture" type="button" data-on="true">Stop capture</button>
+        </div>
+        <ul class="rows" id="rows" aria-label="Captured requests"></ul>
+      </div>
+      <div class="inspect">
+        <div class="tabs" role="tablist" aria-label="Request details" id="tabs">
+          <button role="tab" type="button" id="tab-token" aria-controls="panel" data-tab="token">Token</button>
+          <button role="tab" type="button" id="tab-request" aria-controls="panel" data-tab="request">Request</button>
+          <button role="tab" type="button" id="tab-response" aria-controls="panel" data-tab="response">Response</button>
+          <button role="tab" type="button" id="tab-curl" aria-controls="panel" data-tab="curl">cURL</button>
+        </div>
+        <div class="panel" role="tabpanel" id="panel" tabindex="0"></div>
+      </div>
+    </div>
+  </div>
+
+  <section id="uses" class="split">
+    <div>
+      <h2>From "it's broken" to the exact call</h2>
+      <p class="intro">Built for the moment a bug only shows up on a real phone, away from your desk.</p>
+    </div>
+    <dl class="uses">
+      <div><dt>Find the call</dt><dd>Search by host or path, or filter by method, status and whether a token was sent.</dd></div>
+      <div><dt>Check the token</dt><dd>Bearer tokens, API keys and cookies are picked out for you. JWTs are decoded, with their expiry time.</dd></div>
+      <div><dt>Replay it</dt><dd>Copy any request as a cURL command, with an option to leave the secrets out.</dd></div>
+      <div><dt>Hand it over</dt><dd>Export the session as a HAR file, a Postman collection or a script of cURL commands.</dd></div>
+      <div><dt>Pick the apps</dt><dd>Choose which apps to inspect. Everything else on the phone connects as usual.</dd></div>
+    </dl>
+  </section>
+
+  <section id="setup" class="split">
+    <div>
+      <h2>Set up on your phone</h2>
+      <p class="intro">Plain HTTP works after step 2. Steps 3 and 4 are only needed to read HTTPS.</p>
+    </div>
+    <ol class="steps">
+      <li>
+        <h3>Install the APK</h3>
+        <p>Download it on the phone and open it. Android will ask you to allow installs from your browser or file manager.</p>
+      </li>
+      <li>
+        <h3>Choose an app and start</h3>
+        <p>Pick your app in Targets, then press Start Capture in Live Feed. Android asks to approve a VPN connection. It stays on the phone and is how NetPulse reaches the app's traffic.</p>
+      </li>
+      <li>
+        <h3>Trust the certificate to read HTTPS</h3>
+        <p>On Android 10, use Install certificate in the Cert tab. Android 11 and newer only accept it through Settings: copy the certificate from the Cert tab, save it as <code>netpulse.crt</code>, then search Settings for "CA certificate" and choose that file.</p>
+      </li>
+      <li>
+        <h3>Let your debug build accept it</h3>
+        <p>Android apps ignore certificates you add yourself unless they opt in. Put this in <code>res/xml/network_security_config.xml</code> and point <code>android:networkSecurityConfig</code> at it in your manifest. It only affects debug builds.</p>
+        <div class="snippet">
+<pre id="nsc">&lt;network-security-config&gt;
+  &lt;debug-overrides&gt;
+    &lt;trust-anchors&gt;
+      &lt;certificates src="system" /&gt;
+      &lt;certificates src="user" /&gt;
+    &lt;/trust-anchors&gt;
+  &lt;/debug-overrides&gt;
+&lt;/network-security-config&gt;</pre>
+          <button class="copy" type="button" data-copy="nsc">Copy config</button>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section id="limits">
+    <h2>What it can and can't read</h2>
+    <table class="reach">
+      <caption>It depends on how the app was built, so check here before you install.</caption>
+      <thead><tr><th scope="col">The app</th><th scope="col">What you see</th><th scope="col">Why</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Your debug build, with the config above</th><td class="yes">Everything</td><td>It trusts the certificate you installed, so HTTPS is readable.</td></tr>
+        <tr><th scope="row">Any app using plain HTTP</th><td class="yes">Everything</td><td>Nothing is encrypted, so no certificate is needed.</td></tr>
+        <tr><th scope="row">Most apps from Google Play</th><td class="no">Not the HTTPS calls</td><td>Release builds don't trust certificates you add, and some also pin their own. NetPulse doesn't get around either.</td></tr>
+        <tr><th scope="row">Apps that skip the system proxy</th><td class="no">Nothing by default</td><td>There is an experimental mode for these in the Cert tab. It isn't reliable yet.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="private">
+    <section class="split" style="padding-top:0">
+      <h2>Your traffic stays on the phone</h2>
+      <div>
+        <p>NetPulse has no account and no server. Captured requests are held in memory and are gone when you close the app, unless you export them.</p>
+        <p>Exports include real tokens and cookies. Treat those files like passwords.</p>
+        <p>Use it on your own apps, or on ones you have permission to test. The <a href="https://github.com/TechnoLaps/netpulse">source code is on GitHub</a> if you want to check how it works.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div>
+    <span>Made by <a href="https://techno-labs.org/">TechnoLabs</a></span>
+    <a href="https://github.com/TechnoLaps/netpulse/releases">All releases</a>
+    <a href="https://github.com/TechnoLaps/netpulse/issues">Report a problem</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const canHover = matchMedia('(hover: hover)').matches;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- Simulated traffic ----------------------------------------------------
+  const b64 = (o) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const now = Math.floor(Date.now() / 1000);
+  const jwt = (exp) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: 'user_2841', role: 'member', exp })}.demo-signature`;
+  const live = jwt(now + 3600), stale = jwt(now - 5400);
+  const json = 'application/json';
+  const calls = [
+    { m: 'POST', h: 'api.example.com', p: '/v1/auth/login', s: 200, st: 'OK', ms: 412, req: { 'Content-Type': json }, body: { email: 'sam@example.com', password: 'correct-horse' }, res: { access_token: live, expires_in: 3600 } },
+    { m: 'GET', h: 'api.example.com', p: '/v1/orders?limit=20', s: 200, st: 'OK', ms: 188, req: { Authorization: 'Bearer ' + live, Accept: json }, res: { orders: [{ id: 'ord_118', total: 42.5 }, { id: 'ord_117', total: 18 }], next: null } },
+    { m: 'POST', h: 'api.example.com', p: '/v1/cart/items', s: 201, st: 'Created', ms: 276, req: { 'x-api-key': 'demo_key_5f8a', 'Content-Type': json }, body: { sku: 'MUG-01', qty: 2 }, res: { cart_id: 'cart_88', items: 3 } },
+    { m: 'GET', h: 'api.example.com', p: '/v1/profile', s: 401, st: 'Unauthorized', ms: 97, req: { Authorization: 'Bearer ' + stale, Accept: json }, res: { error: 'invalid_token', message: 'Token has expired' } },
+    { m: 'GET', h: 'cdn.example.com', p: '/config.json', s: 200, st: 'OK', ms: 64, req: { Accept: json }, res: { min_version: '2.4.0', maintenance: false } },
+    { m: 'PUT', h: 'api.example.com', p: '/v1/profile', s: 200, st: 'OK', ms: 331, req: { Authorization: 'Bearer ' + live, 'Content-Type': json }, body: { display_name: 'Sam' }, res: { updated: true } },
+    { m: 'DELETE', h: 'api.example.com', p: '/v1/cart/items/MUG-01', s: 500, st: 'Internal Server Error', ms: 1204, req: { 'x-api-key': 'demo_key_5f8a' }, res: { error: 'internal_error', trace_id: 'tr_9b2f' } },
+  ];
+
+  const rows = $('rows'), panel = $('panel'), capture = $('capture');
+  const tabs = [...$('tabs').children];
+  let next = 0, on = true, picked = null, tab = 'token', shown = [];
+  const tone = (s) => (s >= 500 ? 'bad' : s >= 400 ? 'warn' : 'ok');
+
+  function add() {
+    const c = { ...calls[next++ % calls.length] };
+    const li = document.createElement('li');
+    li.innerHTML = `<button type="button"><span class="m ${c.m}">${c.m}</span><span class="p">${esc(c.p)}</span><span class="s ${tone(c.s)}">${c.s}</span><span class="h">${c.h}</span><span class="t">${c.ms} ms</span></button>`;
+    c.el = li.firstChild;
+    c.el.onclick = () => pick(c);
+    const y = rows.scrollTop, before = rows.scrollHeight;
+    rows.prepend(li);
+    if (y > 0) rows.scrollTop = y + rows.scrollHeight - before; // don't move the list under the reader
+    shown.unshift(c);
+    if (shown.length > 24) {
+      const old = shown.findLast((x) => x !== picked && x.el !== document.activeElement);
+      old.el.parentNode.remove();
+      shown = shown.filter((x) => x !== old);
+    }
+    beat(c);
+    return c;
+  }
+
+  function pick(c) {
+    if (picked) picked.el.removeAttribute('aria-current');
+    picked = c;
+    c.el.setAttribute('aria-current', 'true');
+    render();
+  }
+
+  const headers = (o) => Object.entries(o).map(([k, v]) => {
+    const secret = /authorization|api-key/i.test(k);
+    return `${esc(k)}: ${secret ? `<span class="secret">${esc(v)}</span>` : esc(v)}`;
+  }).join('\n');
+  const pretty = (o) => esc(JSON.stringify(o, null, 2));
+  const quote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
+  const curl = (c) => [`curl -X ${c.m}`, ...Object.entries(c.req).map(([k, v]) => `-H ${quote(`${k}: ${v}`)}`),
+    ...(c.body ? [`--data-raw ${quote(JSON.stringify(c.body))}`] : []), '--compressed', quote(`https://${c.h}${c.p}`)].join(' \\\n  ');
+
+  function tokenView(c) {
+    const raw = (c.req.Authorization || '').replace('Bearer ', '') || c.res.access_token;
+    if (raw) {
+      const part = (i) => JSON.parse(atob(raw.split('.')[i].replace(/-/g, '+').replace(/_/g, '/')));
+      const exp = new Date(part(1).exp * 1000), dead = exp < Date.now();
+      const when = exp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `<p>Bearer token in the ${c.req.Authorization ? 'request header' : 'response body'}. <span class="${dead ? 'bad' : 'ok'}">${dead ? 'Expired' : 'Expires'} at ${when}.</span></p>
+        <pre class="secret">${esc(raw)}</pre><h3>Decoded header</h3><pre>${pretty(part(0))}</pre><h3>Decoded payload</h3><pre>${pretty(part(1))}</pre>`;
+    }
+    if (c.req['x-api-key']) return `<p>API key in the request header.</p><pre class="secret">${esc(c.req['x-api-key'])}</pre>`;
+    return '<p>No token was sent with this request.</p>';
+  }
+
+  function render() {
+    const c = picked;
+    tabs.forEach((t) => { const sel = t.dataset.tab === tab; t.setAttribute('aria-selected', sel); t.tabIndex = sel ? 0 : -1; });
+    panel.setAttribute('aria-labelledby', 'tab-' + tab);
+    panel.scrollTop = 0;
+    if (tab === 'token') panel.innerHTML = tokenView(c);
+    if (tab === 'request') panel.innerHTML = `<h3>${c.m} https://${c.h}${esc(c.p)}</h3><br><h3>Headers</h3><pre>${headers(c.req)}</pre><h3>Body</h3>${c.body ? `<pre>${pretty(c.body)}</pre>` : '<p>No body.</p>'}`;
+    if (tab === 'response') panel.innerHTML = `<h3 class="${tone(c.s)}">${c.s} ${c.st}, ${c.ms} ms</h3><br><h3>Body</h3><pre>${pretty(c.res)}</pre>`;
+    if (tab === 'curl') panel.innerHTML = `<pre id="curl">${esc(curl(c))}</pre><button class="copy" type="button" data-copy="curl">Copy cURL</button>`;
+  }
+
+  $('tabs').onclick = (e) => { const t = e.target.closest('[data-tab]'); if (t) { tab = t.dataset.tab; render(); } };
+  $('tabs').onkeydown = (e) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const t = tabs[(tabs.findIndex((x) => x.dataset.tab === tab) + step + tabs.length) % tabs.length];
+    tab = t.dataset.tab; render(); t.focus();
+  };
+  capture.onclick = () => { on = !on; capture.dataset.on = on; capture.textContent = on ? 'Stop capture' : 'Start capture'; };
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy]');
+    if (!b) return;
+    const label = b.dataset.label || (b.dataset.label = b.textContent);
+    try { await navigator.clipboard.writeText($(b.dataset.copy).textContent); b.textContent = 'Copied'; }
+    catch { b.textContent = "Couldn't copy, select the text"; }
+    setTimeout(() => { b.textContent = label; }, 1800);
+  });
+
+  // ---- Chart strip ----------------------------------------------------------
+  const cv = $('strip'), cx = cv.getContext('2d');
+  const SPEED = 62; // px per second
+  let beats = [], clock = 0, W = 0, H = 0;
+  function beat(c) { beats.push({ at: clock, tall: Math.min(1, .28 + Math.log10(c.ms / 50) * .52), bad: c.s >= 400 }); }
+  const SHAPE = [[-26, 0], [-19, .12], [-12, 0], [-7, -.16], [0, 1], [7, -.3], [13, 0], [22, .16], [32, 0]];
+
+  function size() {
+    const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+    W = r.width; H = r.height; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0); draw();
+  }
+  function draw() {
+    cx.clearRect(0, 0, W, H);
+    const base = H * .72, amp = H * .56, x = (t) => W - 40 - (clock - t) * SPEED;
+    beats = beats.filter((b) => x(b.at) > -60);
+    cx.lineWidth = 2.5; cx.lineJoin = cx.lineCap = 'round';
+    let from = 0;
+    const flat = (to) => { cx.strokeStyle = '#08704d'; cx.beginPath(); cx.moveTo(from, base); cx.lineTo(to, base); cx.stroke(); };
+    for (const b of beats) {
+      const mid = x(b.at) - 34;
+      flat(Math.max(from, mid - 26));
+      cx.strokeStyle = b.bad ? '#b3261e' : '#08704d';
+      cx.beginPath();
+      SHAPE.forEach(([dx, dy], i) => cx[i ? 'lineTo' : 'moveTo'](mid + dx, base - dy * amp * b.tall));
+      cx.stroke();
+      from = mid + 32;
+    }
+    flat(W - 40);
+    cx.fillStyle = '#08704d'; cx.beginPath(); cx.arc(W - 40, base, 5, 0, 7); cx.fill();
+  }
+
+  // Start with a chart that already has history.
+  const GAP = 1.9;
+  const history = Math.ceil(innerWidth / (SPEED * GAP)) + 1;
+  next = (calls.length * 9 + 4 - history) % calls.length; // the newest row is the expired-token call
+  for (let i = 0; i < history; i++) { add(); clock += GAP; }
+  pick(shown[0]);
+  size();
+  addEventListener('resize', size);
+
+  let last = 0, wait = 0, visible = true;
+  new IntersectionObserver((es) => { visible = es.some((e) => e.isIntersecting); }).observe(cv);
+  if (calm) { on = false; capture.dataset.on = 'false'; capture.textContent = 'Start capture'; }
+  requestAnimationFrame(function tick(t) {
+    const dt = Math.min(.05, (t - last) / 1000); last = t;
+    // Hold new rows while someone is choosing one, so the list doesn't move under them.
+    if (on && visible && !(canHover && rows.matches(':hover')) && !rows.querySelector(':focus-visible')) {
+      clock += dt; wait += dt;
+      if (wait > GAP) { wait = 0; add(); }
+      draw();
+    }
+    requestAnimationFrame(tick);
+  });
+})();
+</script>
 </body>
 </html>
